@@ -22,7 +22,7 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Merge upstream/main into fork main
+      - name: Rebase fork main onto upstream/main
         run: |
           set -e
           git config user.name "github-actions[bot]"
@@ -39,13 +39,13 @@ jobs:
             exit 0
           fi
 
-          if git merge-base --is-ancestor HEAD "$UPSTREAM"; then
-            echo "Fast-forwarding..."
-            git merge --ff-only upstream/main
+          if git rebase "$UPSTREAM"; then
+            git push --force-with-lease origin HEAD:main
+            echo "Rebased fork main onto $UPSTREAM"
           else
-            echo "Diverged, merging..."
-            git merge --no-edit -m "chore: sync with upstream ${UPSTREAM:0:8}" upstream/main
+            echo "Rebase conflicted, falling back to merge."
+            git rebase --abort || true
+            git merge --no-edit -m "chore: sync with upstream ${UPSTREAM:0:8}" "$UPSTREAM"
+            git push origin HEAD:main
+            echo "Merged $UPSTREAM into fork main"
           fi
-
-          git push origin HEAD:main
-          echo "Synced to $UPSTREAM"
