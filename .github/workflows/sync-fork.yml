@@ -1,0 +1,51 @@
+name: Sync fork with upstream
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-fork
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge upstream/main into fork main
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/ky3-studio/ky3-Launcher.git || true
+          git fetch upstream main
+
+          UPSTREAM=$(git rev-parse upstream/main)
+          echo "upstream/main = $UPSTREAM"
+
+          if git merge-base --is-ancestor "$UPSTREAM" HEAD; then
+            echo "Fork main already contains upstream/main. Nothing to do."
+            exit 0
+          fi
+
+          if git merge-base --is-ancestor HEAD "$UPSTREAM"; then
+            echo "Fast-forwarding..."
+            git merge --ff-only upstream/main
+          else
+            echo "Diverged, merging..."
+            git merge --no-edit -m "chore: sync with upstream ${UPSTREAM:0:8}" upstream/main
+          fi
+
+          git push origin HEAD:main
+          echo "Synced to $UPSTREAM"
